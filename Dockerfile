@@ -42,14 +42,17 @@ RUN adduser --system --uid 1001 nextjs
 
 COPY --from=builder /app/public ./public
 
-# Set the correct permission for prerender cache
-RUN mkdir .next
-RUN chown nextjs:nodejs .next
-
 # Automatically leverage output traces to reduce image size
 # https://nextjs.org/docs/advanced-features/output-file-tracing
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+# El output standalone no trae .next/cache, y Next lo necesita para la caché de
+# fetch/ISR (revalidate: 60, revalidateTag). Sin él, cada escritura de caché
+# falla con "ENOENT: mkdir '/app/.next/cache'" y cada request vuelve a pegarle
+# a Strapi. Se crea aquí, después de los COPY, y se deja todo .next en manos
+# del usuario que corre el server.
+RUN mkdir -p .next/cache && chown -R nextjs:nodejs .next
 
 
 USER nextjs
