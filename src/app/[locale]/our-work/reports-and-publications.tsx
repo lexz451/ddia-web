@@ -3,32 +3,46 @@
 import IndicatorIcon from "@/lib/assets/indicator.svg";
 import { TPost } from "@/lib/utils/types";
 import LoadMore from "@/lib/components/load-more";
-import QueryString from "qs";
 import ServerImage from "@/lib/components/server-image";
 import { parsePostDate, parseReadTime } from "@/lib/utils/helpers";
 import I18nLink from "@/lib/components/I18nLink";
 import useI18n from "@/lib/hooks/useI18n";
 
-const postParams = QueryString.stringify({
-    filters: {
-        post_type: {
-            id: {
-                $eq: 2,
+// Debe ser un objeto, no un string: LoadMore hace spread de estos params para
+// añadir pagination.start. Con un string serializado el spread lo descomponía
+// carácter a carácter y Strapi recibía solo pagination[start], sin filtro de
+// tipo ni orden, devolviendo los posts más antiguos de todo el sitio.
+function buildPostParams(locale: string) {
+    return {
+        filters: {
+            post_type: {
+                id: {
+                    $eq: 2,
+                },
             },
+            ...(locale === "en"
+                ? {
+                      language: {
+                          code: {
+                              $eq: locale,
+                          },
+                      },
+                  }
+                : {}),
         },
-    },
-    populate: [
-        "feature_media",
-        "authors",
-        "authors.avatar",
-        "categories",
-        "tags",
-    ],
-    pagination: {
-        limit: 6,
-    },
-    sort: ["created_date:desc"],
-});
+        populate: [
+            "feature_media",
+            "authors",
+            "authors.avatar",
+            "categories",
+            "tags",
+        ],
+        pagination: {
+            limit: 6,
+        },
+        sort: ["created_date:desc"],
+    };
+}
 
 function PostItem({ post }: { post: TPost; }) {
     return (
@@ -121,7 +135,7 @@ export default function ReportsAndPublications({
                             )}
                             items={reports.data}
                             total={reports.total}
-                            params={postParams}
+                            params={buildPostParams(locale)}
                             className={
                                 "flex flex-col gap-10 lg:max-w-[80%] mx-auto"
                             }
